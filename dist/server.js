@@ -23,29 +23,9 @@ import importRoutes from "./routes/importRoutes.js";
 import bannerRoutes from "./routes/bannerRoutes.js";
 import logger from "./utils/logger.js";
 const app = express();
-// Security middleware
-// app.use(
-//   helmet({
-//     contentSecurityPolicy: {
-//       directives: {
-//         defaultSrc: ["'self'"],
-//         styleSrc: ["'self'", "'unsafe-inline'"],
-//         scriptSrc: ["'self'"],
-//         imgSrc: ["'self'", "data:", "https:"],
-//       },
-//     },
-//     crossOriginEmbedderPolicy: false,
-//   })
-// );
-// Rate limiting
-// const limiter = rateLimit({
-//   windowMs: 15 * 60 * 1000, // 15 minutes
-//   max: 100, // limit each IP to 100 requests per windowMs
-//   message: "Too many requests from this IP, please try again later.",
-//   standardHeaders: true,
-//   legacyHeaders: false,
-// });
-// app.use(limiter);
+// ✅ Body Parser (use ONLY ONCE)
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // Check if environment variables are set
 if (!process.env.CLOUDINARY_CLOUD_NAME ||
     !process.env.CLOUDINARY_API_KEY ||
@@ -99,17 +79,6 @@ app.use(cors({
     maxAge: 86400, // 24 hours
 }));
 console.log("Cloudinary Loaded:", process.env.CLOUDINARY_CLOUD_NAME);
-// Compression
-// app.use(compression());
-// Logging
-// app.use(
-//   morgan("combined", {
-//     stream: { write: (message) => logger.info(message.trim()) },
-//   })
-// );
-// Body parsing
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // Connect to database
 connectDB();
 // Health check endpoint

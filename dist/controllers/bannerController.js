@@ -1,7 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import Banner from '../models/bannerModel.js';
-import cloudinary from '../config/cloudinary.js';
+import { uploadToCloudinary, } from "../config/cloudinary.js";
 // @desc    Get all banners (public - only active ones)
 // @route   GET /api/banners/public
 // @access  Public
@@ -94,69 +94,54 @@ const getBannerById = asyncHandler(async (req, res) => {
 // @route   POST /api/banners
 // @access  Private/Admin
 const createBanner = asyncHandler(async (req, res) => {
-  const { title, subtitle, description, badge, link, buttonText, order, isActive, startDate, endDate } = req.body || {};
-
-  console.log("REQ BODY →", req.body);
-    console.log("REQ FILE →", req.file);
-  // Required field check
-  if (!title) {
-    return res.status(400).json({ message: "Title is required" });
-  }
-
-  if (!req.file) {
-    return res.status(400).json({ message: "Image file is required" });
-  }
-
-  // Date validation
-  if (startDate && endDate) {
-    if (new Date(startDate) >= new Date(endDate)) {
-      return res.status(400).json({ message: "Start date must be before end date" });
+    const { title, subtitle, description, badge, link, buttonText, order, isActive, startDate, endDate, } = req.body;
+    console.log(req?.body);
+    console.log(req?.file);
+    if (!title) {
+        res.status(400);
+        throw new Error("Title is required");
     }
-  }
-
-  console.log("Uploaded File:", req.file);
-
-  // Cloudinary upload as Promise
-  const uploadToCloudinary = () => {
-    return new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        { folder: "banners" },
-        (err, result) => {
-          if (err) return reject(err);
-          resolve(result);
-        }
-      );
-
-      stream.end(req.file.buffer);
+    console.log('title', title);
+    if (!req.file) {
+        res.status(400);
+        throw new Error("Image file is required");
+    }
+    // UPLOAD IMAGE TO CLOUDINARY
+    let imageUrl = "";
+    let imagePublicId = "";
+    try {
+        const upload = await uploadToCloudinary(req?.file?.buffer, {
+            folder: "wholemrt/banners",
+            public_id: `banner_${Date.now()}`,
+        });
+        imageUrl = upload.secure_url;
+        imagePublicId = upload.public_id;
+    }
+    catch (err) {
+        console.log(err);
+        res.status(400);
+        throw new Error("Image upload failed");
+    }
+    const banner = new Banner({
+        title,
+        subtitle,
+        description,
+        image: imageUrl,
+        badge,
+        link,
+        buttonText,
+        order: order ? parseInt(order) : 0,
+        isActive: isActive ?? true,
+        startDate: startDate ? new Date(startDate) : null,
+        endDate: endDate ? new Date(endDate) : null,
+        imagePublicId,
     });
-  };
-
-  const uploadedImage = await uploadToCloudinary();
-
-  // Create banner
-  const banner = new Banner({
-    title,
-    subtitle,
-    description,
-    image: uploadedImage.secure_url, 
-    badge,
-    link,
-    buttonText,
-    order: order ? Number(order) : 1,
-    isActive: isActive !== undefined ? isActive : true,
-    startDate: startDate ? new Date(startDate) : null,
-    endDate: endDate ? new Date(endDate) : null,
-  });
-
-  const savedBanner = await banner.save();
-
-  res.status(201).json({
-    success: true,
-    message: "Banner created successfully",
-    banner: savedBanner,
-  });
+    const created = await banner.save();
+    res.status(201).json({
+        message: "Banner created successfully",
+        banner: created,
+    });
 });
-
 // @desc    Update banner
 // @route   PUT /api/banners/:id
 // @access  Private/Admin
